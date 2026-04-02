@@ -66,6 +66,19 @@ export default function App() {
   const [stats, setStats] = useState({ today: 0, month: 0, year: 0 });
   const [loginData, setLoginData] = useState({ username: '', password: '' });
   const [selectedOrder, setSelectedOrder] = useState<ImportOrder | null>(null);
+  const [confirmModal, setConfirmModal] = useState<{
+    isOpen: boolean;
+    title: string;
+    message: string;
+    onConfirm: () => void;
+  }>({
+    isOpen: false,
+    title: '',
+    message: '',
+    onConfirm: () => {}
+  });
+
+  const [loginError, setLoginError] = useState('');
 
   useEffect(() => {
     if (user) {
@@ -81,16 +94,32 @@ export default function App() {
 
   const handleLogin = (e: React.FormEvent) => {
     e.preventDefault();
-    if (loginData.username && loginData.password) {
+    setLoginError('');
+    if (loginData.username.toLowerCase() === 'inn store' && loginData.password === '123456') {
       const newUser = { username: loginData.username, isAuthenticated: true };
       storage.setUser(newUser);
       setUser(newUser);
+    } else {
+      setLoginError('Sai tên đăng nhập hoặc mật khẩu!');
     }
   };
 
   const handleLogout = () => {
     storage.logout();
     setUser(null);
+  };
+
+  const handleClearAllHistory = () => {
+    setConfirmModal({
+      isOpen: true,
+      title: 'Xóa toàn bộ lịch sử',
+      message: 'CẢNH BÁO: Bạn có chắc chắn muốn xóa TOÀN BỘ lịch sử nhập hàng? Hành động này không thể hoàn tác.',
+      onConfirm: () => {
+        localStorage.removeItem('shop_import_orders');
+        refreshData();
+        setConfirmModal(prev => ({ ...prev, isOpen: false }));
+      }
+    });
   };
 
   if (!user) {
@@ -106,10 +135,19 @@ export default function App() {
               <Package className="text-white" size={32} />
             </div>
             <h1 className="text-2xl font-bold text-gray-900">Đăng nhập hệ thống</h1>
-            <p className="text-gray-500 mt-2">Quản lý nhập hàng Shop Quần Áo</p>
+            <p className="text-gray-500 mt-2">Quản lý nhập hàng Ínn store</p>
+            <div className="mt-4 p-3 bg-blue-50 rounded-xl border border-blue-100">
+              <p className="text-xs text-blue-600 font-medium">Tài khoản: <span className="font-bold">inn store</span></p>
+              <p className="text-xs text-blue-600 font-medium">Mật khẩu: <span className="font-bold">123456</span></p>
+            </div>
           </div>
 
           <form onSubmit={handleLogin} className="space-y-4">
+            {loginError && (
+              <div className="p-3 bg-red-50 border border-red-100 text-red-600 text-sm rounded-xl font-medium text-center">
+                {loginError}
+              </div>
+            )}
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Tên đăng nhập</label>
               <input
@@ -282,12 +320,21 @@ export default function App() {
                 <div className="bg-white p-6 rounded-3xl shadow-sm border border-gray-100">
                   <div className="flex items-center justify-between mb-6">
                     <h3 className="font-bold text-gray-900">Đơn nhập gần đây</h3>
-                    <button 
-                      onClick={() => setActiveTab('history')}
-                      className="text-blue-600 text-sm font-medium hover:underline"
-                    >
-                      Xem tất cả
-                    </button>
+                    <div className="flex gap-4">
+                      <button 
+                        onClick={handleClearAllHistory}
+                        className="text-red-500 text-sm font-medium hover:underline flex items-center gap-1"
+                      >
+                        <Trash2 size={14} />
+                        Xóa tất cả
+                      </button>
+                      <button 
+                        onClick={() => setActiveTab('history')}
+                        className="text-blue-600 text-sm font-medium hover:underline"
+                      >
+                        Xem tất cả
+                      </button>
+                    </div>
                   </div>
                   <div className="space-y-4">
                     {orders.slice(0, 3).map(order => (
@@ -338,6 +385,7 @@ export default function App() {
                 <ImportHistory 
                   orders={orders} 
                   onDelete={refreshData} 
+                  onClearAll={handleClearAllHistory}
                   initialSelected={selectedOrder}
                   onClearSelected={() => setSelectedOrder(null)}
                 />
@@ -359,6 +407,47 @@ export default function App() {
           <History size={24} />
         </button>
       </div>
+
+      {/* Custom Confirm Modal */}
+      <AnimatePresence>
+        {confirmModal.isOpen && (
+          <div className="fixed inset-0 z-[200] flex items-center justify-center p-4">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setConfirmModal(prev => ({ ...prev, isOpen: false }))}
+              className="absolute inset-0 bg-black/40 backdrop-blur-sm"
+            />
+            <motion.div
+              initial={{ opacity: 0, scale: 0.9, y: 20 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.9, y: 20 }}
+              className="relative bg-white w-full max-w-sm rounded-3xl shadow-2xl p-6 text-center"
+            >
+              <div className="w-16 h-16 bg-red-50 text-red-500 rounded-2xl flex items-center justify-center mx-auto mb-4">
+                <Trash2 size={32} />
+              </div>
+              <h3 className="text-xl font-bold text-gray-900 mb-2">{confirmModal.title}</h3>
+              <p className="text-gray-500 mb-6">{confirmModal.message}</p>
+              <div className="flex gap-3">
+                <button
+                  onClick={() => setConfirmModal(prev => ({ ...prev, isOpen: false }))}
+                  className="flex-1 px-4 py-3 rounded-xl bg-gray-100 text-gray-600 font-bold hover:bg-gray-200 transition-all"
+                >
+                  Hủy
+                </button>
+                <button
+                  onClick={confirmModal.onConfirm}
+                  className="flex-1 px-4 py-3 rounded-xl bg-red-600 text-white font-bold hover:bg-red-700 transition-all shadow-lg shadow-red-100"
+                >
+                  Xác nhận xóa
+                </button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
@@ -573,9 +662,10 @@ function ImportForm({ onSave }: { onSave: () => void }) {
   );
 }
 
-function ImportHistory({ orders, onDelete, initialSelected, onClearSelected }: { orders: ImportOrder[], onDelete: () => void, initialSelected: ImportOrder | null, onClearSelected: () => void }) {
+function ImportHistory({ orders, onDelete, onClearAll, initialSelected, onClearSelected }: { orders: ImportOrder[], onDelete: () => void, onClearAll: () => void, initialSelected: ImportOrder | null, onClearSelected: () => void }) {
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedOrder, setSelectedOrder] = useState<ImportOrder | null>(initialSelected);
+  const [localConfirm, setLocalConfirm] = useState<{ isOpen: boolean, id: string } | null>(null);
 
   useEffect(() => {
     if (initialSelected) {
@@ -591,28 +681,85 @@ function ImportHistory({ orders, onDelete, initialSelected, onClearSelected }: {
 
   const handleDelete = (id: string, e: React.MouseEvent) => {
     e.stopPropagation();
-    if (window.confirm('Bạn có chắc chắn muốn xóa đơn nhập này?')) {
-      storage.deleteOrder(id);
+    setLocalConfirm({ isOpen: true, id });
+  };
+
+  const confirmDelete = () => {
+    if (localConfirm) {
+      storage.deleteOrder(localConfirm.id);
       onDelete();
+      setLocalConfirm(null);
     }
   };
 
   return (
     <div className="space-y-6">
+      {/* Local Confirm Modal for Single Delete */}
+      <AnimatePresence>
+        {localConfirm && (
+          <div className="fixed inset-0 z-[200] flex items-center justify-center p-4">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setLocalConfirm(null)}
+              className="absolute inset-0 bg-black/40 backdrop-blur-sm"
+            />
+            <motion.div
+              initial={{ opacity: 0, scale: 0.9, y: 20 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.9, y: 20 }}
+              className="relative bg-white w-full max-w-sm rounded-3xl shadow-2xl p-6 text-center"
+            >
+              <div className="w-16 h-16 bg-red-50 text-red-500 rounded-2xl flex items-center justify-center mx-auto mb-4">
+                <Trash2 size={32} />
+              </div>
+              <h3 className="text-xl font-bold text-gray-900 mb-2">Xác nhận xóa</h3>
+              <p className="text-gray-500 mb-6">Bạn có chắc chắn muốn xóa đơn nhập này không?</p>
+              <div className="flex gap-3">
+                <button
+                  onClick={() => setLocalConfirm(null)}
+                  className="flex-1 px-4 py-3 rounded-xl bg-gray-100 text-gray-600 font-bold hover:bg-gray-200 transition-all"
+                >
+                  Hủy
+                </button>
+                <button
+                  onClick={confirmDelete}
+                  className="flex-1 px-4 py-3 rounded-xl bg-red-600 text-white font-bold hover:bg-red-700 transition-all shadow-lg shadow-red-100"
+                >
+                  Xóa ngay
+                </button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
       <header className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <h2 className="text-2xl font-bold text-gray-900">Lịch sử nhập hàng</h2>
           <p className="text-gray-500">Tra cứu và quản lý các đơn hàng đã nhập</p>
         </div>
-        <div className="relative w-full md:w-72">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
-          <input
-            type="text"
-            placeholder="Tìm kiếm mã đơn, sản phẩm..."
-            className="w-full pl-10 pr-4 py-2 rounded-xl border border-gray-200 focus:ring-2 focus:ring-blue-500 outline-none"
-            value={searchTerm}
-            onChange={e => setSearchTerm(e.target.value)}
-          />
+        <div className="flex flex-col md:flex-row gap-3">
+          <div className="relative w-full md:w-72">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
+            <input
+              type="text"
+              placeholder="Tìm kiếm mã đơn, sản phẩm..."
+              className="w-full pl-10 pr-4 py-2 rounded-xl border border-gray-200 focus:ring-2 focus:ring-blue-500 outline-none"
+              value={searchTerm}
+              onChange={e => setSearchTerm(e.target.value)}
+            />
+          </div>
+          {orders.length > 0 && (
+            <button
+              onClick={onClearAll}
+              className="flex items-center justify-center gap-2 px-4 py-2 bg-red-50 text-red-600 rounded-xl hover:bg-red-100 transition-all font-bold text-sm"
+            >
+              <Trash2 size={16} />
+              Xóa tất cả
+            </button>
+          )}
         </div>
       </header>
 
@@ -657,7 +804,8 @@ function ImportHistory({ orders, onDelete, initialSelected, onClearSelected }: {
                     <div className="flex items-center justify-end gap-2">
                       <button 
                         onClick={(e) => handleDelete(order.id, e)}
-                        className="p-2 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-all opacity-0 group-hover:opacity-100"
+                        className="p-2 text-red-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-all"
+                        title="Xóa đơn này"
                       >
                         <Trash2 size={18} />
                       </button>
@@ -752,7 +900,18 @@ function ImportHistory({ orders, onDelete, initialSelected, onClearSelected }: {
                 </div>
               </div>
 
-              <div className="p-6 bg-gray-50 border-t border-gray-100 flex justify-end">
+              <div className="p-6 bg-gray-50 border-t border-gray-100 flex justify-between items-center">
+                <button 
+                  onClick={(e) => {
+                    handleDelete(selectedOrder.id, e as any);
+                    setSelectedOrder(null);
+                    onClearSelected();
+                  }}
+                  className="flex items-center gap-2 px-4 py-2 text-red-600 hover:bg-red-50 rounded-xl font-bold transition-all"
+                >
+                  <Trash2 size={18} />
+                  Xóa đơn này
+                </button>
                 <button 
                   onClick={() => { setSelectedOrder(null); onClearSelected(); }}
                   className="px-6 py-2 bg-gray-900 text-white rounded-xl font-bold hover:bg-gray-800 transition-all"
